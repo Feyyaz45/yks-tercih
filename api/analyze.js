@@ -1,13 +1,13 @@
 // Vercel Serverless Function: POST /api/analyze
 // API anahtarı yalnızca burada, process.env.GEMINI_API_KEY değişkeninden okunur.
 
-// Anahtar ilk modele erişemezse sıradaki denenir. GEMINI_MODEL tanımlıysa önce o kullanılır.
-const MODELS = [process.env.GEMINI_MODEL, "gemini-2.5-flash", "gemini-3.8-flash", "gemini-3.5-flash-lite"].filter(Boolean);
-const MAX_BODY = 20000;                 // karakter
-const RATE = { limit: 10, windowMs: 10 * 60 * 1000 };
-const TIMEOUT_MS = 50000;
+// Güncel ve çalışan modeller (GEMINI_MODEL tanımlıysa önce o kullanılır)
+const MODELS = [process.env.GEMINI_MODEL, "gemini-3.5-flash-lite", "gemini-3.5-flash"].filter(Boolean);
+const MAX_BODY = 15000;                 // karakter
+const RATE = { limit: 8, windowMs: 10 * 60 * 1000 }; // 10 dakikada IP başına max 8 analiz
+const TIMEOUT_MS = 25000;               // 25 saniye zaman aşımı
 
-// Bellek içi sayaç ve önbellek: her sunucu örneği için ayrıdır, kesin bir sınır değildir.
+// Bellek içi sayaç ve önbellek
 const hits = new Map();
 const cache = new Map();
 
@@ -103,17 +103,33 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const fail = (status, error) => res.status(status).json({ error });
 
+  // 1. Sadece POST metodu
   if (req.method !== "POST") {
     res.setHeader("Allow", "POST");
     return fail(405, "method_not_allowed");
   }
-  // Başka sitelerin tarayıcıdan bu adresi kullanmasını engeller (komut satırı isteklerini engellemez).
+
+  // 2. Sıkı Origin & Referer Kilidi (Tarayıcı dışı cURL/Python botlarını engeller)
   const origin = req.headers.origin;
+  const referer = req.headers.referer;
+  const currentHost = req.headers.host;
+
+  let validSource = false;
   if (origin) {
-    let host = "";
-    try { host = new URL(origin).host; } catch { /* geçersiz origin */ }
-    if (host !== req.headers.host) return fail(403, "forbidden");
+    try { validSource = new URL(origin).host === currentHost; } catch { /* geçersiz */ }
+  } else if (referer) {
+    try { validSource = new URL(referer).host === currentHost; } catch { /* geçersiz */ }
   }
+  if (!validSource) return fail(403, "forbidden");
+
+  // 3. En Başta IP Hız Sınırı (Veri işlenmeden önce spam'i keser)
+  const ip = String(req.headers["x-real-ip"] || req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim();
+  if (rateLimited(ip)) return fail(429, "rate_limited");
+
+  // 4. Content-Type Doğrulaması
+  const contentType = req.headers["content-type"] || "";
+  if (!contentType.includes("application/json")) return fail(415, "unsupported_media_type");
+
   const key = process.env.GEMINI_API_KEY;
   if (!key) {
     console.error("GEMINI_API_KEY tanımlı değil.");
@@ -132,9 +148,6 @@ export default async function handler(req, res) {
 
   const cacheKey = JSON.stringify(programs);
   if (cache.has(cacheKey)) return res.status(200).json(cache.get(cacheKey));
-
-  const ip = String(req.headers["x-forwarded-for"] || "unknown").split(",")[0].trim();
-  if (rateLimited(ip)) return fail(429, "rate_limited");
 
   try {
     const result = await askGemini(key, programs);

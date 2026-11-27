@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>YKS Tercih Karşılaştırma Aracı</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>YKS Tercih Karşılaştırma Aracı</h1>
+      <p class="sub">Üç adımda sıralamanıza uygun dört programı bulun.</p>
+    </div>
+  </header>
+
+  <div class="notice" id="notice" role="status">Program verileri yükleniyor…</div>
+
+  <ol class="steps" id="steps"></ol>
+  <main id="main"></main>
+
+  <footer>Bu araç YÖK veya ÖSYM'nin resmî hizmeti değildir. Geçmiş yılların taban sıralaması yerleşme garantisi vermez. Tercih yapmadan önce ÖSYM kılavuzunu kontrol edin. Yapay zekâ analizi için seçilen programların verileri ve sıralamanız Google Gemini'ye gönderilir.</footer>
+</div>
+
+<script src="app.js" defer></script>
+</body>
+</html>

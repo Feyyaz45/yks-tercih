@@ -37,9 +37,38 @@ const baseName = name => {
   do { prev = s; s = s.replace(/\([^()]*\)/g, " "); } while (s !== prev);
   return s.replace(/\s+/g, " ").trim() || String(name);
 };
+/* Tema: seçim localStorage'da saklanır, kayıt yoksa sistem tercihi kullanılır. */
+const THEME_KEY = "yks.theme";
+const ICON = 'width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+const ICONS = {
+  sun: `<svg ${ICON}><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>`,
+  moon: `<svg ${ICON}><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>`
+};
+const themeStore = {
+  get() { try { return localStorage.getItem(THEME_KEY); } catch { return null; } },
+  set(v) { try { localStorage.setItem(THEME_KEY, v); } catch { /* depolama kapalıysa yalnızca bu oturumda geçerli */ } }
+};
+const darkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+const currentTheme = () => { const s = themeStore.get(); return s === "dark" || s === "light" ? s : darkQuery.matches ? "dark" : "light"; };
+function applyTheme(t) {
+  document.documentElement.dataset.theme = t;
+  const btn = $("themeBtn"), label = t === "dark" ? "Açık temaya geç" : "Koyu temaya geç";
+  btn.innerHTML = t === "dark" ? ICONS.sun : ICONS.moon;
+  btn.setAttribute("aria-label", label);
+  btn.title = label;
+}
+$("themeBtn").addEventListener("click", () => {
+  const next = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  themeStore.set(next);
+  applyTheme(next);
+});
+darkQuery.addEventListener?.("change", () => { if (!themeStore.get()) applyTheme(currentTheme()); });
+applyTheme(currentTheme());
+
 /* Durum */
 let data = [], years = [];
 let step = 0, results = [], resultNote = "", analysisRun = 0, controller = null;
+let mode = "wizard", resultsVersion = 0, renderedVersion = -1;
 const cache = new Map();
 const pick = { types: new Set(), ranks: {}, dept: new Set(), city: new Set(), burs: new Set(), lang: new Set() };
 const search = {};
@@ -338,7 +367,7 @@ const stepThree = () => `<div class="panel">
   ${nav(true, "Uygun Üniversiteleri Bul", "find")}</div>`;
 
 // Dört program, dört ayrı renk. Aynı renk kartta, göstergede ve grafikte kullanılır.
-const COLORS = ["#1E3A8A", "#047857", "#B45309", "#881337"], LETTER = "ABCD";
+const COLORS = ["var(--c1)", "var(--c2)", "var(--c3)", "var(--c4)"], LETTER = "ABCD";
 
 function chartModel() {
   const labels = [...years, String(TARGET_YEAR)];
@@ -357,19 +386,19 @@ function chartModel() {
 function chart() {
   const { labels, series, ticks, log, W, H, L, R, T, B, X, Y } = chartModel();
   const n = labels.length - 1, step = (W - L - R) / n;
-  let s = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#E2E8F0"/><text x="${L - 10}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join("");
+  let s = ticks.map(v => `<line class="grid" x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}"/><text x="${L - 10}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join("");
   s += labels.map((y, i) => `<text x="${X(i)}" y="${H - 8}" text-anchor="middle">${esc(y)}${i === n ? " T" : ""}</text>`).join("");
-  s += `<line id="cursor" y1="${T}" y2="${H - B}" stroke="#0F172A" stroke-dasharray="2 3" visibility="hidden"/>`;
+  s += `<line id="cursor" class="cursor" y1="${T}" y2="${H - B}" stroke-dasharray="2 3" visibility="hidden"/>`;
   series.forEach((values, k) => {
     let d = "", pen = false, previous = null;
     values.slice(0, n).forEach((v, i) => {
       if (!v) { pen = false; return; }
       d += `${pen ? "L" : "M"}${X(i)} ${Y(v)}`; pen = true; previous = i;
     });
-    s += `<path d="${d}" fill="none" stroke="${COLORS[k]}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    s += `<path d="${d}" fill="none" style="stroke:${COLORS[k]}" stroke-width="2.5" stroke-linejoin="round"/>`;
     // Tahmin parçası kesikli çizilir.
-    if (previous != null) s += `<line x1="${X(previous)}" y1="${Y(values[previous])}" x2="${X(n)}" y2="${Y(values[n])}" stroke="${COLORS[k]}" stroke-width="2" stroke-dasharray="5 5"/>`;
-    values.forEach((v, i) => { if (v) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="4" fill="${i === n ? "#FFFFFF" : COLORS[k]}" stroke="${COLORS[k]}" stroke-width="2"/>`; });
+    if (previous != null) s += `<line x1="${X(previous)}" y1="${Y(values[previous])}" x2="${X(n)}" y2="${Y(values[n])}" style="stroke:${COLORS[k]}" stroke-width="2" stroke-dasharray="5 5"/>`;
+    values.forEach((v, i) => { if (v) s += `<circle cx="${X(i)}" cy="${Y(v)}" r="4" style="fill:${i === n ? "var(--panel)" : COLORS[k]};stroke:${COLORS[k]}" stroke-width="2"/>`; });
   });
   s += labels.map((y, i) => `<rect class="hit" data-year="${i}" x="${X(i) - step / 2}" y="0" width="${step}" height="${H}" fill="transparent" tabindex="0" aria-label="${esc(tooltipText(i))}"/>`).join("");
 
@@ -409,7 +438,7 @@ function hideTooltip() {
 function card(x, i) {
   const p = x.p, f = x.forecast, diff = x.predicted - x.mine;
   return `<article class="card" style="border-top-color:${COLORS[i]}">
-    <span class="tag"><i style="background:${COLORS[i]}"></i>${LETTER[i]} · ${x.band}</span>
+    <div class="card-top"><span class="tag"><i style="background:${COLORS[i]}"></i>${LETTER[i]} · ${x.band}</span><button type="button" class="small" data-action="remove" data-i="${i}" aria-label="Karşılaştırmadan çıkar: ${esc(p.name)}, ${esc(p.uni)}">Çıkar</button></div>
     <div><h3>${esc(p.name)}</h3><div>${esc(p.uni)}</div><div class="meta">${esc(p.faculty)}</div></div>
     <div class="forecast"><div class="meta">${TARGET_YEAR} Tahmini taban sıralaması</div><div class="big num">${fmt(x.predicted)}</div>
       <div class="meta">${diff === 0 ? "Sıralamanızla aynı" : `Sıralamanız ${fmt(Math.abs(diff))} sıra ${diff > 0 ? "içinde" : "dışında"}`}</div>
@@ -427,7 +456,7 @@ function comparison() {
   const mixed = new Set(results.map(x => x.p.type)).size > 1;
   return `<div class="bar"><div><h2>Sizin için seçilen programlar</h2><p class="meta">${esc(resultNote)}</p></div>
       <button type="button" data-action="edit">Tercihleri değiştir</button></div>
-    <p class="meta">Seçim ${TARGET_YEAR} tahminine göre yapılır. Hedef: tahmin sıralamanızın biraz üstünde (en çok yüzde 15). Dengeli: sıralamanız tahminin içinde, pay yüzde 25'ten az. Güvenli: pay yüzde 25 veya daha fazla. Tahmin ve etiketler yerleşme garantisi değildir.</p>
+    <p class="meta">Seçim ${TARGET_YEAR} tahminine göre yapılır. Hedef: tahmin sıralamanızın biraz üstünde (en çok yüzde 15). Dengeli: sıralamanız tahminin içinde, pay yüzde 25'ten az. Güvenli: pay yüzde 25 veya daha fazla. Zor: tahmin sıralamanızın yüzde 15'ten fazla üstünde (tablodan elle eklenen programlarda görünebilir). Tahmin ve etiketler yerleşme garantisi değildir.</p>
     <p class="meta" id="aiStatus" aria-live="polite"></p>
     <div class="cards">${results.map(card).join("")}</div>
     <div class="panel chart"><h2>Taban sıralaması eğilimi</h2>
@@ -437,6 +466,7 @@ function comparison() {
 function render() {
   $("steps").innerHTML = STEPS.map((label, i) => `<li><button type="button" data-step="${i}" class="${i < step ? "done" : ""}" ${i === step ? 'aria-current="step"' : ""} ${i > step ? "disabled" : ""}>${label}</button></li>`).join("");
   $("main").innerHTML = [stepOne, stepTwo, stepThree, comparison][step]();
+  renderedVersion = resultsVersion;
   if (step === 3) runAnalysis(); else stopAnalysis();
 }
 
@@ -471,6 +501,8 @@ function find() {
     return;
   }
   results = r.list; resultNote = r.note;
+  resultsVersion++;
+  refreshAddButtons();
   goTo(3);
 }
 
@@ -529,15 +561,41 @@ $("main").addEventListener("focusout", e => { if (e.target.dataset?.year !== und
 document.addEventListener("keydown", e => { if (e.key === "Escape") hideTooltip(); });
 
 
-/* 2027 Tüm Bölümler: YÖK Atlas tarzı liste. Sihirbazdan bağımsızdır, yalnızca data ve predict2027 sonuçlarını okur. */
+/* 2027 Tüm Bölümler: YÖK Atlas tarzı liste. Sihirbaza dokunmaz; yalnızca data, predict2027 sonuçlarını ve karşılaştırma listesini (results) kullanır. */
 const ATLAS_PAGE = 50;
 const ATLAS_YEARS = ["2024", "2025", "2026"];
+const RANGE_PCT = 0.25;      // "Sıralamam" kutusunun otomatik aralığı: ±%25
+const MAX_COMPARE = 4;
+const COMBO_LIMIT = 50;
+const DASH = "—";
+const fmtD = n => n == null ? DASH : fmt(n);
 const collator = new Intl.Collator("tr");
-const atlas = { sort: { k: "forecast", d: 1 }, shown: ATLAS_PAGE, rows: [], timer: 0 };
+const atlas = { sort: { k: "forecast", d: 1 }, shown: ATLAS_PAGE, rows: [], timer: 0, dept: null, depts: [], auto: null, byId: new Map(), matches: [], active: -1 };
 
-// Programın veri bulunan en son kontenjanı ve hangi yıla ait olduğu
+/* Öğretim dili: yalnızca üç dil seçilebilir. Metinde ilk geçen dil esas alınır. */
+const LANGS = [["turkce", "Türkçe"], ["ingilizce", "İngilizce"], ["almanca", "Almanca"]];
+function langOf(text) {
+  const f = fold(text);
+  let best = null, pos = Infinity;
+  for (const [stem, label] of LANGS) { const i = f.indexOf(stem); if (i >= 0 && i < pos) { pos = i; best = label; } }
+  return best;
+}
+
+/* Burs / ücret: universite_turu ve burs_durumu birlikte değerlendirilir.
+   free: devlet, ücretsiz | full: %100 / burslu | p50, p25: indirim oranı | paid: ücretli | other: diğer oranlar (yalnızca "Tümü"nde görünür) */
+function feeOf(p) {
+  const b = fold(p.burs), t = fold(p.uniType);
+  if (/%\s*50(?!\d)|yuzde\s*50(?!\d)/.test(b)) return "p50";
+  if (/%\s*25(?!\d)|yuzde\s*25(?!\d)/.test(b)) return "p25";
+  if (/%\s*100(?!\d)|burslu|tam burs/.test(b)) return "full";
+  if (/%\s*\d|indirim/.test(b)) return "other";
+  if (t.includes("devlet")) return b.includes("ucretli") ? "paid" : "free";
+  return "paid";
+}
+
+// Programın veri bulunan en son kontenjanı (0 ve boş değerler "yok" sayılır)
 const quotaOf = p => {
-  for (let i = years.length - 1; i >= 0; i--) { const k = p.y[years[i]]?.k; if (k != null) return { value: k, year: years[i] }; }
+  for (let i = years.length - 1; i >= 0; i--) { const k = p.y[years[i]]?.k; if (k > 0) return { value: k, year: years[i] }; }
   return null;
 };
 const ATLAS_COLS = [
@@ -549,7 +607,8 @@ const ATLAS_COLS = [
   { key: "lang", label: "Öğretim Dili", get: p => p.lang },
   ...ATLAS_YEARS.map(y => ({ key: "y" + y, label: y + " Taban", cls: "r", get: p => p.y[y]?.s ?? null })),
   { key: "forecast", label: TARGET_YEAR + " Tahmini Taban", cls: "r hl", get: p => p.forecast?.rank ?? null },
-  { key: "quota", label: "Kontenjan", cls: "r", get: p => quotaOf(p)?.value ?? null }
+  { key: "quota", label: "Kontenjan", cls: "r", get: p => quotaOf(p)?.value ?? null },
+  { key: "act", label: "Karşılaştır", cls: "act" }
 ];
 
 function fillSelect(id, values, allLabel) {
@@ -560,36 +619,105 @@ function fillSelect(id, values, allLabel) {
 const uniqueSorted = key => [...new Set(data.map(p => p[key]).filter(Boolean))].sort(trSort);
 
 function atlasInit() {
-  for (const p of data) p.hay = fold(p.name);
+  const counts = new Map();
+  for (const p of data) {
+    p.hay = fold(p.name); p.langKey = langOf(p.lang); p.fee = feeOf(p);
+    counts.set(p.dept, (counts.get(p.dept) || 0) + 1);
+  }
+  atlas.depts = [...counts].map(([name, count]) => ({ name, key: fold(name), count })).sort((a, b) => collator.compare(a.name, b.name));
+  atlas.byId = new Map(data.map(p => [p.id, p]));
+  atlas.dept = null; atlas.auto = null;
   fillSelect("aType", uniqueSorted("typeLabel"), "Tümü");
-  fillSelect("aLang", uniqueSorted("lang"), "Tümü");
   fillSelect("aCity", uniqueSorted("city"), "Tümü");
   fillSelect("aUni", uniqueSorted("uniType"), "Tümü");
   atlasUpdate();
 }
 
-function atlasFilter() {
+/* ---- Aranabilir bölüm listesi (combobox) ---- */
+function comboMatches() {
   const words = fold($("aName").value).split(/\s+/).filter(Boolean);
-  const type = $("aType").value, lang = $("aLang").value, city = $("aCity").value, kind = $("aUni").value;
+  const list = atlas.depts.filter(d => words.every(w => d.key.includes(w)));
+  if (words.length) list.sort((a, b) => (b.key.startsWith(words[0]) - a.key.startsWith(words[0])) || collator.compare(a.name, b.name));
+  return { list, shown: list.slice(0, COMBO_LIMIT) };
+}
+function comboOpen() {
+  const { list, shown } = comboMatches();
+  atlas.matches = shown; atlas.active = -1;
+  $("aList").innerHTML = shown.map((d, i) => `<li role="option" id="aOpt${i}" data-i="${i}" aria-selected="false"><span>${esc(d.name)}</span><span class="num meta">${fmt(d.count)}</span></li>`).join("")
+    + (list.length > shown.length ? `<li class="hint" role="presentation">${fmt(list.length - shown.length)} bölüm daha var. Aramayı daraltmak için yazmaya devam edin.</li>` : "")
+    || '<li class="hint" role="presentation">Eşleşen bölüm yok. Yazdığınız metin bölüm adında aranır.</li>';
+  $("aList").hidden = false;
+  $("aName").setAttribute("aria-expanded", "true");
+  $("aName").removeAttribute("aria-activedescendant");
+}
+function comboClose() {
+  $("aList").hidden = true;
+  $("aName").setAttribute("aria-expanded", "false");
+  $("aName").removeAttribute("aria-activedescendant");
+  atlas.active = -1;
+}
+function comboMove(i) {
+  const opts = [...$("aList").querySelectorAll('[role="option"]')];
+  if (!opts.length) return;
+  atlas.active = Math.max(0, Math.min(opts.length - 1, i));
+  opts.forEach((o, k) => o.setAttribute("aria-selected", String(k === atlas.active)));
+  $("aName").setAttribute("aria-activedescendant", opts[atlas.active].id);
+  opts[atlas.active].scrollIntoView({ block: "nearest" });
+}
+function comboPick(i) {
+  const d = atlas.matches[i];
+  if (!d) return;
+  $("aName").value = d.name;
+  atlas.dept = d.name;          // listeden seçilince tam bölüm eşleşmesi aranır
+  $("aNameClear").hidden = false;
+  comboClose();
+  atlasUpdate();
+}
+const aName = $("aName");
+aName.addEventListener("focus", comboOpen);
+aName.addEventListener("click", () => { if ($("aList").hidden) comboOpen(); });
+aName.addEventListener("input", () => { atlas.dept = null; $("aNameClear").hidden = !aName.value; comboOpen(); });
+aName.addEventListener("keydown", e => {
+  const open = !$("aList").hidden;
+  if (e.key === "ArrowDown") { e.preventDefault(); if (!open) comboOpen(); comboMove(atlas.active + 1); }
+  else if (e.key === "ArrowUp" && open) { e.preventDefault(); comboMove(atlas.active - 1); }
+  else if (e.key === "Enter" && open && atlas.active >= 0) { e.preventDefault(); comboPick(atlas.active); }
+  else if (e.key === "Escape" && open) { e.preventDefault(); comboClose(); }
+  else if (e.key === "Tab") comboClose();
+});
+$("aList").addEventListener("mousedown", e => e.preventDefault());   // girdi odağını korur
+$("aList").addEventListener("click", e => { const li = e.target.closest('li[role="option"]'); if (li) comboPick(Number(li.dataset.i)); });
+aName.closest(".combo-box").addEventListener("focusout", e => { if (!e.currentTarget.contains(e.relatedTarget)) comboClose(); });
+$("aNameClear").addEventListener("click", () => {
+  aName.value = ""; atlas.dept = null; $("aNameClear").hidden = true;
+  comboClose(); atlasUpdate(); aName.focus();
+});
+
+/* ---- Süzme, sıralama, tablo ---- */
+function atlasFilter() {
+  const words = fold(aName.value).split(/\s+/).filter(Boolean);
+  const type = $("aType").value, lang = $("aLang").value, city = $("aCity").value, kind = $("aUni").value, fee = $("aFee").value;
   const lo = toNum($("aMin").value), hi = toNum($("aMax").value), ranged = lo != null || hi != null;
   if (lo != null && hi != null && lo > hi) return { rows: [], badRange: true };
   const rows = data.filter(p => {
     if (type && p.typeLabel !== type) return false;
-    if (lang && p.lang !== lang) return false;
+    if (lang && p.langKey !== lang) return false;
     if (city && p.city !== city) return false;
     if (kind && p.uniType !== kind) return false;
-    if (words.length && !words.every(w => p.hay.includes(w))) return false;
+    if (fee && p.fee !== fee) return false;
+    if (atlas.dept) { if (p.dept !== atlas.dept) return false; }
+    else if (words.length && !words.every(w => p.hay.includes(w))) return false;
     if (ranged) {
       const r = p.forecast?.rank;
       if (r == null || (lo != null && r < lo) || (hi != null && r > hi)) return false;
     }
     return true;
   });
-  return { rows, ranged };
+  return { rows };
 }
 
 function atlasSort(rows) {
-  const col = ATLAS_COLS.find(c => c.key === atlas.sort.k) || ATLAS_COLS.find(c => c.key === "forecast"), dir = atlas.sort.d;
+  const col = ATLAS_COLS.find(c => c.key === atlas.sort.k && c.get) || ATLAS_COLS.find(c => c.key === "forecast"), dir = atlas.sort.d;
   return rows.sort((a, b) => {
     const x = col.get(a), z = col.get(b);
     if (x == null || z == null) return (x == null) - (z == null);   // boş değerler her zaman sonda
@@ -606,6 +734,41 @@ function atlasHead() {
   }).join("") + "</tr>";
 }
 
+/* Yıl hücresi.
+   Kontenjan yok veya 0 ve taban yok: bölüm o yıl açılmamış, "—".
+   Kontenjan var ama taban yok, ya da yerleşen kontenjandan az: "Dolmadı".
+   Taban sırası varsa kontenjan verisi eksik olsa bile gösterilir; veri olan bir yıl silinmez. */
+function yearCell(p, y) {
+  const e = p.y[y], k = e?.k > 0 ? e.k : 0, s = e?.s ?? null, placed = e?.y ?? null;
+  const unfilled = k > 0 && (s == null || (placed != null && placed < k));
+  const badge = `<div><span class="badge" title="Kontenjan ${fmt(k)}${placed != null ? `, yerleşen ${fmt(placed)}` : ""}">Dolmadı</span></div>`;
+  if (s != null) return fmt(s) + (unfilled ? badge : "");
+  return k > 0 ? badge : DASH;
+}
+
+function addState(p) {
+  if (results.some(x => x.p.id === p.id)) return { label: "Listeden çıkar", on: true };
+  if (!p.forecast) return { label: "Tahmin yok", disabled: true, title: "Taban sıralaması verisi olmadığı için tahmin yapılamıyor" };
+  if (results.length >= MAX_COMPARE) return { label: "+ Karşılaştır", disabled: true, title: "Liste dolu (en fazla 4)" };
+  return { label: "+ Karşılaştır" };
+}
+function addButton(p) {
+  const s = addState(p);
+  return `<button type="button" class="small add ${s.on ? "on" : ""}" data-add="${p.id}" ${s.disabled ? "disabled" : ""} ${s.title ? `title="${esc(s.title)}"` : ""} aria-label="${s.on ? "Karşılaştırmadan çıkar" : "Karşılaştırmaya ekle"}: ${esc(p.name)}, ${esc(p.uni)}">${s.label}</button>`;
+}
+function refreshAddButtons() {
+  if (!atlas.byId.size) return;
+  document.querySelectorAll("#aRows [data-add]").forEach(btn => {
+    const p = atlas.byId.get(Number(btn.dataset.add));
+    if (!p) return;
+    const s = addState(p);
+    btn.textContent = s.label;
+    btn.disabled = !!s.disabled;
+    btn.classList.toggle("on", !!s.on);
+    if (s.title) btn.title = s.title; else btn.removeAttribute("title");
+  });
+}
+
 function atlasRow(p, n) {
   const f = p.forecast, q = quotaOf(p), lastYear = years.at(-1);
   return `<tr><td class="r num no">${fmt(n)}</td>
@@ -614,9 +777,10 @@ function atlasRow(p, n) {
     <td>${esc(p.city)}</td>
     <td>${esc(p.uniType || "-")}<div class="meta">${esc(p.burs)}</div></td>
     <td>${esc(p.lang)}</td>
-    ${ATLAS_YEARS.map(y => `<td class="r num">${fmt(p.y[y]?.s ?? null)}</td>`).join("")}
-    <td class="r num hl">${fmt(f?.rank ?? null)}${f ? `<div class="meta">Güven: ${esc(f.confidence)}</div>` : ""}</td>
-    <td class="r num">${q ? fmt(q.value) : "-"}${q && q.year !== lastYear ? `<div class="meta">${esc(q.year)}</div>` : ""}</td></tr>`;
+    ${ATLAS_YEARS.map(y => `<td class="r num">${yearCell(p, y)}</td>`).join("")}
+    <td class="r num hl">${fmtD(f?.rank ?? null)}${f ? `<div class="meta">Güven: ${esc(f.confidence)}</div>` : ""}</td>
+    <td class="r num">${q ? fmt(q.value) : DASH}${q && q.year !== lastYear ? `<div class="meta">${esc(q.year)}</div>` : ""}</td>
+    <td class="act">${addButton(p)}</td></tr>`;
 }
 
 function atlasFoot() {
@@ -627,7 +791,7 @@ function atlasFoot() {
 
 // Filtre veya sıralama değişince listeyi baştan kurar.
 function atlasUpdate() {
-  const { rows, ranged, badRange } = atlasFilter();
+  const { rows, badRange } = atlasFilter();
   atlas.rows = atlasSort(rows);
   atlas.shown = ATLAS_PAGE;
   atlasHead();
@@ -638,7 +802,8 @@ function atlasUpdate() {
   if (badRange) hints.push("En az sıralama, en çok sıralamadan büyük olamaz.");
   const noForecast = atlas.rows.filter(p => !p.forecast).length;
   if (noForecast) hints.push(`${fmt(noForecast)} programda taban sıralaması verisi olmadığı için ${TARGET_YEAR} tahmini yapılamadı; bunlar listenin sonunda.`);
-  if (new Set(atlas.rows.map(p => p.type)).size > 1) hints.push("Farklı puan türlerinin sıralamaları birbiriyle karşılaştırılamaz; tek bir puan türü seçmek daha anlamlı olur.");
+  if (toNum($("aMine").value) > 0 && !$("aType").value) hints.push("Sıralamam tek bir puan türünün sıralamasıdır. Doğru sonuç için Puan türü seçin.");
+  else if (new Set(atlas.rows.map(p => p.type)).size > 1) hints.push("Farklı puan türlerinin sıralamaları birbiriyle karşılaştırılamaz; tek bir puan türü seçmek daha anlamlı olur.");
   $("aHint").textContent = hints.join(" ");
   atlasFoot();
 }
@@ -651,9 +816,81 @@ function atlasMore() {
   document.querySelector("[data-atlas-more]")?.focus({ preventScroll: true });
 }
 
+/* "Sıralamam": yazılınca ±%25 aralığı min/max kutularına yazılır, sonra elle değiştirilebilir. */
+function syncMine() {
+  const mine = toNum($("aMine").value), minEl = $("aMin"), maxEl = $("aMax"), auto = atlas.auto;
+  if (mine > 0) {
+    const lo = Math.max(1, Math.round(mine * (1 - RANGE_PCT))), hi = Math.round(mine * (1 + RANGE_PCT));
+    minEl.value = fmt(lo); maxEl.value = fmt(hi);
+    atlas.auto = { lo, hi };
+    $("aRangeNote").textContent = `Sıralamanıza göre ±%${RANGE_PCT * 100} aralık dolduruldu (${fmt(lo)} – ${fmt(hi)}). Kutuları değiştirerek ince ayar yapabilirsiniz.`;
+  } else {
+    if (auto && toNum(minEl.value) === auto.lo) minEl.value = "";
+    if (auto && toNum(maxEl.value) === auto.hi) maxEl.value = "";
+    atlas.auto = null;
+    $("aRangeNote").textContent = "";
+  }
+}
+
 function atlasReset() {
-  for (const id of ["aName", "aType", "aLang", "aCity", "aUni", "aMin", "aMax"]) $(id).value = "";
+  for (const id of ["aName", "aType", "aLang", "aCity", "aUni", "aFee", "aMine", "aMin", "aMax"]) $(id).value = "";
+  atlas.dept = null; atlas.auto = null;
+  $("aNameClear").hidden = true;
+  $("aRangeNote").textContent = "";
+  comboClose();
   atlasUpdate();
+}
+
+/* ---- Hızlı karşılaştırma: tablodan sihirbazın karşılaştırma listesine (results) ekler ---- */
+const bandOf = ratio => ratio < LIMIT.reach ? "Zor" : ratio < 1 ? "Hedef" : ratio < LIMIT.safe ? "Dengeli" : "Güvenli";
+// Sıralamam kutusu, seçili puan türü için geçerlidir. Başka türlerde sihirbazda girilen sıralama kullanılır.
+function rankFor(p) {
+  const mine = toNum($("aMine").value);
+  if (mine > 0 && $("aType").value === p.typeLabel) return mine;
+  return pick.ranks[p.type] > 0 ? pick.ranks[p.type] : null;
+}
+
+function trayRender(msg) {
+  const tray = $("aTray"), n = results.length;
+  tray.hidden = mode !== "atlas" || !(n || msg);
+  document.body.classList.toggle("has-tray", !tray.hidden);
+  tray.innerHTML = `<span class="num">Karşılaştırma listesi: ${n} / ${MAX_COMPARE}</span>`
+    + (msg ? `<span class="tray-msg" role="alert">${esc(msg)}</span>` : "")
+    + (n ? '<button type="button" class="primary" data-action="gocompare">Karşılaştırmaya git</button><button type="button" data-action="clearlist">Listeyi temizle</button>' : "");
+}
+
+function resultsChanged() {
+  stopAnalysis();
+  resultsVersion++;
+  resultNote = `${results.length} program karşılaştırılıyor. Sihirbazın önerileri ve tablodan eklediğiniz programlar birlikte gösterilir.`;
+  trayRender();
+  refreshAddButtons();
+}
+
+function toggleCompare(p) {
+  const i = results.findIndex(x => x.p.id === p.id);
+  if (i >= 0) { results.splice(i, 1); return resultsChanged(); }
+  if (!p.forecast) return trayRender("Bu programda taban sıralaması verisi olmadığı için tahmin yapılamıyor.");
+  if (results.length >= MAX_COMPARE) return trayRender(`Karşılaştırma listesi dolu (en fazla ${MAX_COMPARE}). Önce bir programı listeden çıkarın.`);
+  const mine = rankFor(p);
+  if (!mine) return trayRender(`Eklemek için ${p.typeLabel || "puan türü"} sıralamanız gerekli. Puan türü filtresinden ${p.typeLabel || "türü"} seçip Sıralamam kutusuna yazın.`);
+  const ratio = p.forecast.rank / mine;
+  results.push({ p, predicted: p.forecast.rank, forecast: p.forecast, mine, ratio, band: bandOf(ratio) });
+  resultsChanged();
+}
+
+function removeResult(i) {
+  results.splice(i, 1);
+  resultsChanged();
+  if (!results.length) step = 2;
+  render();
+}
+
+function goCompare() {
+  step = 3;
+  location.hash = "wizard";
+  render();
+  window.scrollTo(0, 0);
 }
 
 document.addEventListener("click", e => {
@@ -667,23 +904,35 @@ document.addEventListener("click", e => {
     document.querySelector(`[data-sort="${d.sort}"]`)?.focus({ preventScroll: true });
   } else if (d.atlasMore !== undefined) atlasMore();
   else if (d.atlasReset !== undefined) atlasReset();
+  else if (d.add !== undefined) { const p = atlas.byId.get(Number(d.add)); if (p) toggleCompare(p); }
+  else if (d.action === "gocompare") goCompare();
+  else if (d.action === "clearlist") { results = []; resultsChanged(); }
+  else if (d.action === "remove") removeResult(Number(d.i));
 });
 // Her tuşta binlerce kaydı süzmemek için yazı alanları kısa bir gecikmeyle işlenir.
 $("atlas").addEventListener("input", e => {
   if (e.target.tagName !== "INPUT") return;
+  const id = e.target.id;
   clearTimeout(atlas.timer);
-  atlas.timer = setTimeout(atlasUpdate, 150);
+  atlas.timer = setTimeout(() => { if (id === "aMine") syncMine(); atlasUpdate(); }, 150);
 });
 $("atlas").addEventListener("change", e => { if (e.target.tagName === "SELECT") atlasUpdate(); });
 
-/* Sekmeler: adres çubuğundaki #wizard veya #atlas ile de açılabilir. Sihirbaz gizlenince bozulmaz, sürmekte olan analiz arka planda biter. */
+/* Sekmeler: adres çubuğundaki #wizard veya #atlas ile de açılabilir. Sihirbaz gizlenince bozulmaz; sürmekte olan analiz arka planda biter. */
+function syncWizard() {
+  if (!data.length) return;
+  if (step === 3 && !results.length) { step = 2; render(); }
+  else if (step === 3 && renderedVersion !== resultsVersion) render();   // atlas sekmesinde liste değiştiyse yenile
+}
 function applyMode() {
-  const mode = location.hash === "#atlas" ? "atlas" : "wizard";
+  mode = location.hash === "#atlas" ? "atlas" : "wizard";
   $("wizard").hidden = mode !== "wizard";
   $("atlas").hidden = mode !== "atlas";
   for (const [id, m] of [["tabWizard", "wizard"], ["tabAtlas", "atlas"]]) {
     if (m === mode) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
   }
+  if (mode === "wizard") syncWizard(); else refreshAddButtons();
+  trayRender();
 }
 window.addEventListener("hashchange", applyMode);
 applyMode();

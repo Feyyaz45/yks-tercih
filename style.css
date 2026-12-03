@@ -1,9 +1,25 @@
 :root {
   --bg: #F8F7F4; --panel: #FFFFFF; --line: #E2E8F0; --ink: #0F172A;
   --muted: #526077; --accent: #1E3A8A; --tint: #EEF1F8;
+  --c1: #1E3A8A; --c2: #047857; --c3: #B45309; --c4: #881337;   /* grafik serileri */
   --sans: 'Plus Jakarta Sans', system-ui, sans-serif;
   --mono: 'JetBrains Mono', ui-monospace, monospace;
   color-scheme: light;
+}
+/* Koyu tema: sistem tercihi (kullanıcı açıkça açık tema seçmediyse) ve elle seçim aynı değerleri kullanır. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0C111C; --panel: #131A28; --line: #27324A; --ink: #E8EDF6;
+    --muted: #9BA8C0; --accent: #8AB0FF; --tint: #1A2540;
+    --c1: #7FA6FF; --c2: #34C79A; --c3: #F0A04B; --c4: #F2789F;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0C111C; --panel: #131A28; --line: #27324A; --ink: #E8EDF6;
+  --muted: #9BA8C0; --accent: #8AB0FF; --tint: #1A2540;
+  --c1: #7FA6FF; --c2: #34C79A; --c3: #F0A04B; --c4: #F2789F;
+  color-scheme: dark;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -23,7 +39,8 @@ a { color: var(--accent); }
 .meta { font-size: 12px; margin: 4px 0; }
 .num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 
-button, input { font: inherit; color: inherit; }
+button, input, select { font: inherit; color: inherit; }
+::placeholder { color: var(--muted); opacity: .75; }
 button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 14px; font-weight: 600; cursor: pointer; }
 button:hover { border-color: var(--accent); }
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--panel); }
@@ -86,6 +103,8 @@ th:first-child, td:first-child { text-align: left; }
 .chart { margin-top: 16px; }
 .chart svg { display: block; width: 100%; min-width: 560px; height: auto; }
 .chart text { font: 11px var(--mono); fill: var(--muted); }
+.chart .grid { stroke: var(--line); }
+.chart .cursor { stroke: var(--ink); }
 
 .tag i, .legend i, .tooltip i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .forecast { background: var(--tint); border: 1px solid var(--accent); border-radius: 6px; padding: 10px 12px; }
@@ -121,7 +140,7 @@ select { width: 100%; min-width: 0; background: var(--panel); border: 1px solid 
 .filters input, .filters select { height: 40px; }
 .field { min-width: 0; }
 .field.wide { grid-column: span 2; }
-.field.range { grid-column: span 2; }
+.field.range { grid-column: span 3; }
 .field.end { display: flex; align-self: end; justify-content: flex-end; }
 .field.end button { height: 40px; }
 .pair { display: flex; gap: 8px; }
@@ -140,8 +159,35 @@ select { width: 100%; min-width: 0; background: var(--panel); border: 1px solid 
 .atlas-table td.hl .meta { font-weight: 500; color: var(--muted); }
 .atlas-table td.no { color: var(--muted); }
 .atlas-table .meta { margin: 2px 0 0; }
+.atlas-table td.act { text-align: right; white-space: nowrap; }
+.add.on { background: var(--accent); border-color: var(--accent); color: var(--panel); }
+.badge { display: inline-block; margin-top: 2px; padding: 0 6px; border: 1px solid var(--ink); border-radius: 6px; font: 600 11px/1.6 var(--sans); color: var(--ink); white-space: nowrap; }
 .atlas-table td.empty { text-align: center; padding: 40px 16px; color: var(--muted); }
 .more { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin: 16px 0; }
+
+/* Tema düğmesi */
+header { align-items: flex-start; }
+.theme-btn { width: 36px; height: 36px; padding: 0; display: inline-flex; align-items: center; justify-content: center; flex: none; }
+
+/* Aranabilir bölüm listesi */
+.combo-box { position: relative; }
+.combo-box input { padding-right: 36px; }
+.combo-clear { position: absolute; right: 4px; top: 4px; width: 32px; height: 32px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; }
+.combo-clear:hover { color: var(--ink); }
+.combo-list { position: absolute; z-index: 20; left: 0; right: 0; top: calc(100% + 4px); max-height: 320px; overflow-y: auto; margin: 0; padding: 4px 0; list-style: none; background: var(--panel); border: 1px solid var(--ink); border-radius: 6px; }
+.combo-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 12px; font-size: 13px; cursor: pointer; }
+.combo-list li > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.combo-list li[aria-selected="true"], .combo-list li[role="option"]:hover { background: var(--tint); color: var(--accent); }
+.combo-list li.hint { color: var(--muted); font-size: 12px; cursor: default; }
+.combo-list li.hint:hover { background: none; color: var(--muted); }
+.combo-list .meta { margin: 0; flex: none; }
+
+/* Karşılaştırma listesi çubuğu */
+.tray { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--panel); border-top: 1px solid var(--ink); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center;
+  padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom, 0px)); padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.tray-msg { color: var(--accent); font-weight: 600; font-size: 13px; max-width: 70ch; }
+.has-tray .wrap { padding-bottom: 120px; }
+.card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 
 footer { margin-top: 32px; font-size: 12px; color: var(--muted); max-width: 70ch; }
 

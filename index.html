@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>YKS Tercih Karşılaştırma Aracı</title>
+<script>try{var t=localStorage.getItem("yks.theme");if(t!=="dark"&&t!=="light")t=matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light";document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -14,6 +16,7 @@
       <h1>YKS Tercih Karşılaştırma Aracı</h1>
       <p class="sub">Sıralamanıza uygun programları karşılaştırın ya da tüm bölümleri 2027 tahminine göre listeleyin.</p>
     </div>
+    <button type="button" id="themeBtn" class="theme-btn" aria-label="Koyu temaya geç" title="Koyu temaya geç"></button>
   </header>
 
   <nav class="tabs" aria-label="Görünüm">
@@ -30,25 +33,39 @@
 
   <section id="atlas" aria-label="2027 Tüm Bölümler" hidden>
     <div class="panel filters">
-      <div class="field wide"><label for="aName">Bölüm adı</label><input type="search" id="aName" placeholder="Örn. Bilgisayar Mühendisliği" autocomplete="off"></div>
+      <div class="field wide">
+        <label for="aName">Bölüm adı</label>
+        <div class="combo-box">
+          <input type="text" id="aName" role="combobox" aria-expanded="false" aria-controls="aList" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="Yazın veya listeden seçin">
+          <button type="button" class="combo-clear" id="aNameClear" aria-label="Bölüm adını temizle" hidden>×</button>
+          <ul class="combo-list" id="aList" role="listbox" aria-label="Bölümler" hidden></ul>
+        </div>
+      </div>
       <div class="field"><label for="aType">Puan türü</label><select id="aType"></select></div>
-      <div class="field"><label for="aLang">Öğretim dili</label><select id="aLang"></select></div>
+      <div class="field"><label for="aLang">Öğretim dili</label>
+        <select id="aLang"><option value="">Tümü</option><option>Türkçe</option><option>İngilizce</option><option>Almanca</option></select></div>
       <div class="field"><label for="aCity">Şehir</label><select id="aCity"></select></div>
       <div class="field"><label for="aUni">Üniversite türü</label><select id="aUni"></select></div>
-      <div class="field range"><label for="aMin">2027 tahmini sıralama aralığı (örn. 10.000 – 80.000)</label>
-        <div class="pair"><input id="aMin" class="num" type="text" inputmode="numeric" placeholder="en az" aria-label="En az sıralama"><input id="aMax" class="num" type="text" inputmode="numeric" placeholder="en çok" aria-label="En çok sıralama"></div></div>
-      <div class="field end"><button type="button" data-atlas-reset>Filtreleri temizle</button></div>
+      <div class="field"><label for="aFee">Burs / Ücret durumu</label>
+        <select id="aFee"><option value="">Tümü</option><option value="free">Ücretsiz (Devlet)</option><option value="full">Tam Burslu</option><option value="p50">%50 İndirimli</option><option value="p25">%25 İndirimli</option><option value="paid">Ücretli</option></select></div>
+      <div class="field"><label for="aMine">Sıralamam</label><input id="aMine" class="num" type="text" inputmode="numeric" placeholder="örn. 45.000" autocomplete="off"></div>
+      <div class="field range"><label for="aMin">2027 tahmini sıralama aralığı</label>
+        <div class="pair"><input id="aMin" class="num" type="text" inputmode="numeric" placeholder="en az" aria-label="En az sıralama"><input id="aMax" class="num" type="text" inputmode="numeric" placeholder="en çok" aria-label="En çok sıralama"></div>
+        <p class="meta" id="aRangeNote"></p></div>
+      <div class="field end"><button type="button" data-atlas-reset>Sıfırla</button></div>
     </div>
     <div class="bar list-bar">
       <div><div id="aCount" class="count" aria-live="polite"></div><p class="meta" id="aHint"></p></div>
     </div>
     <div class="table-wrap"><table class="atlas-table"><thead id="aHead"></thead><tbody id="aRows"></tbody></table></div>
     <div class="more" id="aFoot"></div>
-    <p class="meta">2027 tahmini, 2023–2026 verisinden hesaplanan istatistiksel bir kestirimdir; yerleşme garantisi vermez. Küçük sıralama numarası daha yüksek başarıyı gösterir.</p>
+    <p class="meta">2027 tahmini, 2023–2026 verisinden hesaplanan istatistiksel bir kestirimdir; yerleşme garantisi vermez. Küçük sıralama numarası daha yüksek başarıyı gösterir. Tabloda "—" o yıl kontenjan veya taban verisi olmadığını, "Dolmadı" kontenjanın dolmadığını gösterir.</p>
   </section>
 
   <footer>Bu araç YÖK veya ÖSYM'nin resmî hizmeti değildir. Geçmiş yılların taban sıralaması yerleşme garantisi vermez. Tercih yapmadan önce ÖSYM kılavuzunu kontrol edin. Yapay zekâ analizi için seçilen programların verileri ve sıralamanız Google Gemini'ye gönderilir.</footer>
 </div>
+
+<div class="tray" id="aTray" hidden></div>
 
 <script src="app.js" defer></script>
 </body>

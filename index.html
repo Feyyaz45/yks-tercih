@@ -12,14 +12,40 @@
   <header>
     <div>
       <h1>YKS Tercih Karşılaştırma Aracı</h1>
-      <p class="sub">Üç adımda sıralamanıza uygun dört programı bulun.</p>
+      <p class="sub">Sıralamanıza uygun programları karşılaştırın ya da tüm bölümleri 2027 tahminine göre listeleyin.</p>
     </div>
   </header>
 
+  <nav class="tabs" aria-label="Görünüm">
+    <button type="button" data-tab="wizard" id="tabWizard" aria-current="page">Bölüm Karşılaştır</button>
+    <button type="button" data-tab="atlas" id="tabAtlas">2027 Tüm Bölümler</button>
+  </nav>
+
   <div class="notice" id="notice" role="status">Program verileri yükleniyor…</div>
 
-  <ol class="steps" id="steps"></ol>
-  <main id="main"></main>
+  <section id="wizard" aria-label="Bölüm Karşılaştır">
+    <ol class="steps" id="steps"></ol>
+    <main id="main"></main>
+  </section>
+
+  <section id="atlas" aria-label="2027 Tüm Bölümler" hidden>
+    <div class="panel filters">
+      <div class="field wide"><label for="aName">Bölüm adı</label><input type="search" id="aName" placeholder="Örn. Bilgisayar Mühendisliği" autocomplete="off"></div>
+      <div class="field"><label for="aType">Puan türü</label><select id="aType"></select></div>
+      <div class="field"><label for="aLang">Öğretim dili</label><select id="aLang"></select></div>
+      <div class="field"><label for="aCity">Şehir</label><select id="aCity"></select></div>
+      <div class="field"><label for="aUni">Üniversite türü</label><select id="aUni"></select></div>
+      <div class="field range"><label for="aMin">2027 tahmini sıralama aralığı (örn. 10.000 – 80.000)</label>
+        <div class="pair"><input id="aMin" class="num" type="text" inputmode="numeric" placeholder="en az" aria-label="En az sıralama"><input id="aMax" class="num" type="text" inputmode="numeric" placeholder="en çok" aria-label="En çok sıralama"></div></div>
+      <div class="field end"><button type="button" data-atlas-reset>Filtreleri temizle</button></div>
+    </div>
+    <div class="bar list-bar">
+      <div><div id="aCount" class="count" aria-live="polite"></div><p class="meta" id="aHint"></p></div>
+    </div>
+    <div class="table-wrap"><table class="atlas-table"><thead id="aHead"></thead><tbody id="aRows"></tbody></table></div>
+    <div class="more" id="aFoot"></div>
+    <p class="meta">2027 tahmini, 2023–2026 verisinden hesaplanan istatistiksel bir kestirimdir; yerleşme garantisi vermez. Küçük sıralama numarası daha yüksek başarıyı gösterir.</p>
+  </section>
 
   <footer>Bu araç YÖK veya ÖSYM'nin resmî hizmeti değildir. Geçmiş yılların taban sıralaması yerleşme garantisi vermez. Tercih yapmadan önce ÖSYM kılavuzunu kontrol edin. Yapay zekâ analizi için seçilen programların verileri ve sıralamanız Google Gemini'ye gönderilir.</footer>
 </div>

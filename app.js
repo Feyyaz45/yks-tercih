@@ -75,6 +75,7 @@ function load(raw) {
   for (const program of data) program.forecast = predict2027(program);
   $("notice").hidden = true;
   render();
+  atlasInit();
 }
 
 /* 2027 tahmini
@@ -527,6 +528,165 @@ $("main").addEventListener("pointerout", e => { if (e.pointerType === "mouse" &&
 $("main").addEventListener("focusout", e => { if (e.target.dataset?.year !== undefined) hideTooltip(); });
 document.addEventListener("keydown", e => { if (e.key === "Escape") hideTooltip(); });
 
+
+/* 2027 Tüm Bölümler: YÖK Atlas tarzı liste. Sihirbazdan bağımsızdır, yalnızca data ve predict2027 sonuçlarını okur. */
+const ATLAS_PAGE = 50;
+const ATLAS_YEARS = ["2024", "2025", "2026"];
+const collator = new Intl.Collator("tr");
+const atlas = { sort: { k: "forecast", d: 1 }, shown: ATLAS_PAGE, rows: [], timer: 0 };
+
+// Programın veri bulunan en son kontenjanı ve hangi yıla ait olduğu
+const quotaOf = p => {
+  for (let i = years.length - 1; i >= 0; i--) { const k = p.y[years[i]]?.k; if (k != null) return { value: k, year: years[i] }; }
+  return null;
+};
+const ATLAS_COLS = [
+  { key: "no", label: "Sıra No", cls: "r" },
+  { key: "uni", label: "Üniversite & Fakülte", get: p => p.uni + " " + p.faculty },
+  { key: "name", label: "Bölüm", get: p => p.name },
+  { key: "city", label: "Şehir", get: p => p.city },
+  { key: "kind", label: "Tür / Burs", get: p => p.uniType + " " + p.burs },
+  { key: "lang", label: "Öğretim Dili", get: p => p.lang },
+  ...ATLAS_YEARS.map(y => ({ key: "y" + y, label: y + " Taban", cls: "r", get: p => p.y[y]?.s ?? null })),
+  { key: "forecast", label: TARGET_YEAR + " Tahmini Taban", cls: "r hl", get: p => p.forecast?.rank ?? null },
+  { key: "quota", label: "Kontenjan", cls: "r", get: p => quotaOf(p)?.value ?? null }
+];
+
+function fillSelect(id, values, allLabel) {
+  const el = $(id), old = el.value;
+  el.innerHTML = `<option value="">${allLabel}</option>` + values.map(v => `<option>${esc(v)}</option>`).join("");
+  if (values.includes(old)) el.value = old;
+}
+const uniqueSorted = key => [...new Set(data.map(p => p[key]).filter(Boolean))].sort(trSort);
+
+function atlasInit() {
+  for (const p of data) p.hay = fold(p.name);
+  fillSelect("aType", uniqueSorted("typeLabel"), "Tümü");
+  fillSelect("aLang", uniqueSorted("lang"), "Tümü");
+  fillSelect("aCity", uniqueSorted("city"), "Tümü");
+  fillSelect("aUni", uniqueSorted("uniType"), "Tümü");
+  atlasUpdate();
+}
+
+function atlasFilter() {
+  const words = fold($("aName").value).split(/\s+/).filter(Boolean);
+  const type = $("aType").value, lang = $("aLang").value, city = $("aCity").value, kind = $("aUni").value;
+  const lo = toNum($("aMin").value), hi = toNum($("aMax").value), ranged = lo != null || hi != null;
+  if (lo != null && hi != null && lo > hi) return { rows: [], badRange: true };
+  const rows = data.filter(p => {
+    if (type && p.typeLabel !== type) return false;
+    if (lang && p.lang !== lang) return false;
+    if (city && p.city !== city) return false;
+    if (kind && p.uniType !== kind) return false;
+    if (words.length && !words.every(w => p.hay.includes(w))) return false;
+    if (ranged) {
+      const r = p.forecast?.rank;
+      if (r == null || (lo != null && r < lo) || (hi != null && r > hi)) return false;
+    }
+    return true;
+  });
+  return { rows, ranged };
+}
+
+function atlasSort(rows) {
+  const col = ATLAS_COLS.find(c => c.key === atlas.sort.k) || ATLAS_COLS.find(c => c.key === "forecast"), dir = atlas.sort.d;
+  return rows.sort((a, b) => {
+    const x = col.get(a), z = col.get(b);
+    if (x == null || z == null) return (x == null) - (z == null);   // boş değerler her zaman sonda
+    const c = typeof x === "number" ? x - z : collator.compare(String(x), String(z));
+    return c ? c * dir : a.id - b.id;
+  });
+}
+
+function atlasHead() {
+  $("aHead").innerHTML = "<tr>" + ATLAS_COLS.map(c => {
+    if (!c.get) return `<th scope="col" class="${c.cls || ""}">${esc(c.label)}</th>`;
+    const on = atlas.sort.k === c.key;
+    return `<th scope="col" class="${c.cls || ""}" ${on ? `aria-sort="${atlas.sort.d > 0 ? "ascending" : "descending"}"` : ""}><button type="button" data-sort="${c.key}">${esc(c.label)}${on ? (atlas.sort.d > 0 ? " ↑" : " ↓") : ""}</button></th>`;
+  }).join("") + "</tr>";
+}
+
+function atlasRow(p, n) {
+  const f = p.forecast, q = quotaOf(p), lastYear = years.at(-1);
+  return `<tr><td class="r num no">${fmt(n)}</td>
+    <td><b>${esc(p.uni)}</b><div class="meta">${esc(p.faculty)}</div></td>
+    <td><b>${esc(p.name)}</b><div class="meta">${esc(p.typeLabel)} · <span class="num">${esc(p.code || "-")}</span></div></td>
+    <td>${esc(p.city)}</td>
+    <td>${esc(p.uniType || "-")}<div class="meta">${esc(p.burs)}</div></td>
+    <td>${esc(p.lang)}</td>
+    ${ATLAS_YEARS.map(y => `<td class="r num">${fmt(p.y[y]?.s ?? null)}</td>`).join("")}
+    <td class="r num hl">${fmt(f?.rank ?? null)}${f ? `<div class="meta">Güven: ${esc(f.confidence)}</div>` : ""}</td>
+    <td class="r num">${q ? fmt(q.value) : "-"}${q && q.year !== lastYear ? `<div class="meta">${esc(q.year)}</div>` : ""}</td></tr>`;
+}
+
+function atlasFoot() {
+  const total = atlas.rows.length, shown = Math.min(atlas.shown, total), left = total - shown;
+  $("aFoot").innerHTML = total
+    ? `<span class="meta num">${fmt(shown)} / ${fmt(total)} program gösteriliyor</span>${left ? `<button type="button" data-atlas-more>Daha Fazla Göster (${fmt(Math.min(ATLAS_PAGE, left))})</button>` : ""}` : "";
+}
+
+// Filtre veya sıralama değişince listeyi baştan kurar.
+function atlasUpdate() {
+  const { rows, ranged, badRange } = atlasFilter();
+  atlas.rows = atlasSort(rows);
+  atlas.shown = ATLAS_PAGE;
+  atlasHead();
+  $("aRows").innerHTML = atlas.rows.slice(0, atlas.shown).map((p, i) => atlasRow(p, i + 1)).join("")
+    || `<tr><td class="empty" colspan="${ATLAS_COLS.length}">Bu filtrelerle eşleşen program yok. Bir filtreyi gevşetmeyi deneyin.</td></tr>`;
+  $("aCount").innerHTML = `<b>${fmt(atlas.rows.length)}</b> program bulundu`;
+  const hints = [];
+  if (badRange) hints.push("En az sıralama, en çok sıralamadan büyük olamaz.");
+  const noForecast = atlas.rows.filter(p => !p.forecast).length;
+  if (noForecast) hints.push(`${fmt(noForecast)} programda taban sıralaması verisi olmadığı için ${TARGET_YEAR} tahmini yapılamadı; bunlar listenin sonunda.`);
+  if (new Set(atlas.rows.map(p => p.type)).size > 1) hints.push("Farklı puan türlerinin sıralamaları birbiriyle karşılaştırılamaz; tek bir puan türü seçmek daha anlamlı olur.");
+  $("aHint").textContent = hints.join(" ");
+  atlasFoot();
+}
+
+function atlasMore() {
+  const from = atlas.shown;
+  atlas.shown += ATLAS_PAGE;
+  $("aRows").insertAdjacentHTML("beforeend", atlas.rows.slice(from, atlas.shown).map((p, i) => atlasRow(p, from + i + 1)).join(""));
+  atlasFoot();
+  document.querySelector("[data-atlas-more]")?.focus({ preventScroll: true });
+}
+
+function atlasReset() {
+  for (const id of ["aName", "aType", "aLang", "aCity", "aUni", "aMin", "aMax"]) $(id).value = "";
+  atlasUpdate();
+}
+
+document.addEventListener("click", e => {
+  const b = e.target.closest("button");
+  if (!b) return;
+  const d = b.dataset;
+  if (d.tab) location.hash = d.tab;
+  else if (d.sort) {
+    atlas.sort = atlas.sort.k === d.sort ? { k: d.sort, d: -atlas.sort.d } : { k: d.sort, d: 1 };
+    atlasUpdate();
+    document.querySelector(`[data-sort="${d.sort}"]`)?.focus({ preventScroll: true });
+  } else if (d.atlasMore !== undefined) atlasMore();
+  else if (d.atlasReset !== undefined) atlasReset();
+});
+// Her tuşta binlerce kaydı süzmemek için yazı alanları kısa bir gecikmeyle işlenir.
+$("atlas").addEventListener("input", e => {
+  if (e.target.tagName !== "INPUT") return;
+  clearTimeout(atlas.timer);
+  atlas.timer = setTimeout(atlasUpdate, 150);
+});
+$("atlas").addEventListener("change", e => { if (e.target.tagName === "SELECT") atlasUpdate(); });
+
+/* Sekmeler: adres çubuğundaki #wizard veya #atlas ile de açılabilir. Sihirbaz gizlenince bozulmaz, sürmekte olan analiz arka planda biter. */
+function applyMode() {
+  const mode = location.hash === "#atlas" ? "atlas" : "wizard";
+  $("wizard").hidden = mode !== "wizard";
+  $("atlas").hidden = mode !== "atlas";
+  for (const [id, m] of [["tabWizard", "wizard"], ["tabAtlas", "atlas"]]) {
+    if (m === mode) $(id).setAttribute("aria-current", "page"); else $(id).removeAttribute("aria-current");
+  }
+}
+window.addEventListener("hashchange", applyMode);
+applyMode();
 
 /* Veri: sayfayla aynı dizindeki universiteler.json */
 async function loadData() {

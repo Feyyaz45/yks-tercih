@@ -108,12 +108,50 @@ td + td, th + th { padding-left: 6px; }
 .tooltip .row { display: grid; grid-template-columns: 10px minmax(0, 1fr) auto; gap: 8px; align-items: start; margin-top: 8px; }
 .tooltip .row i { margin-top: 4px; }
 
+/* Sekmeler */
+.tabs { display: flex; gap: 24px; margin: 20px 0 0; border-bottom: 1px solid var(--line); }
+.tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 8px 0; color: var(--muted); }
+.tabs button:hover { border-bottom-color: var(--line); }
+.tabs button[aria-current] { color: var(--ink); border-bottom-color: var(--accent); }
+.notice { margin-top: 16px; }
+
+/* 2027 Tüm Bölümler */
+select { width: 100%; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; }
+.filters { margin-top: 24px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; padding: 20px; }
+.filters input, .filters select { height: 40px; }
+.field { min-width: 0; }
+.field.wide { grid-column: span 2; }
+.field.range { grid-column: span 2; }
+.field.end { display: flex; align-self: end; justify-content: flex-end; }
+.field.end button { height: 40px; }
+.pair { display: flex; gap: 8px; }
+.list-bar { margin: 20px 0 12px; }
+.count { font-size: 15px; }
+.count b { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 18px; }
+.table-wrap { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.atlas-table { min-width: 1180px; font-size: 13px; }
+.atlas-table th, .atlas-table td { padding: 10px 12px; text-align: left; white-space: normal; vertical-align: top; border-bottom: 1px solid var(--line); }
+.atlas-table thead th { font-size: 12px; white-space: nowrap; border-bottom: 1px solid var(--ink); color: var(--muted); vertical-align: bottom; }
+.atlas-table tbody tr:last-child td { border-bottom: 0; }
+.atlas-table th.r, .atlas-table td.r { text-align: right; white-space: nowrap; }
+.atlas-table th button { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; cursor: pointer; text-align: inherit; }
+.atlas-table th[aria-sort] button, .atlas-table th[aria-sort] { color: var(--accent); }
+.atlas-table td.hl, .atlas-table th.hl { background: var(--tint); color: var(--accent); font-weight: 700; }
+.atlas-table td.hl .meta { font-weight: 500; color: var(--muted); }
+.atlas-table td.no { color: var(--muted); }
+.atlas-table .meta { margin: 2px 0 0; }
+.atlas-table td.empty { text-align: center; padding: 40px 16px; color: var(--muted); }
+.more { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: center; margin: 16px 0; }
+
 footer { margin-top: 32px; font-size: 12px; color: var(--muted); max-width: 70ch; }
 
 @media (max-width: 1100px) { .cards, .legend { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); } .field.wide, .field.range { grid-column: 1 / -1; } }
 @media (max-width: 800px) { .columns { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 600px) {
   .cards, .legend { grid-template-columns: minmax(0, 1fr); }
   .panel { padding: 16px; }
+  .filters { grid-template-columns: minmax(0, 1fr); padding: 16px; }
+  .tabs { gap: 16px; }
   .steps button { font-size: 11px; }
 }
